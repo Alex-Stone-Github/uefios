@@ -1,0 +1,2 @@
+-I./external/edk2/MdePkg/Include
+-std=c23
