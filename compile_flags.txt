@@ -1,2 +1,4 @@
 -I./external/edk2/MdePkg/Include
+-I./external/edk2/MdePkg/Include/X64
 -std=c23
+-fshort-wchar
