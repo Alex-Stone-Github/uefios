@@ -14,8 +14,10 @@ SECTIONS {
         /* PE signature*/
         pe_header_start = .;
         LONG(0x00004550) /* LE */
+        ASSERT((. - dos_header_start) == 64)
 
         /* COFF file header 20 bytes */
+        _coff_file_header_start = .;
         SHORT(0x8664) /* IMAGE_FILE_MACHINE_AMD64 */
         SHORT(2)      /* Section count */
         LONG(0)       /* Timedatestamp */
@@ -23,6 +25,7 @@ SECTIONS {
         LONG(0)       /* Number of symbols */
         LONG(optional_header_end - optional_header_start)
         SHORT(0x0206) /* Characteristics */
+        ASSERT((. - _coff_file_header_start) == 20)
 
         /* PE32+ 'optional' header 240 bytes */
         optional_header_start = .;
@@ -54,6 +57,7 @@ SECTIONS {
         LONG(16)            /* Number of RVA and sizes */
         . += 16 * 8         /* Data directories 0x0 */
         optional_header_end = .;
+        ASSERT((optional_header_start - optional_header_end) == 240)
 
         /* Section table .text 40 bytes */
         LONG(0x7865742e)    /* .tex */
@@ -76,6 +80,8 @@ SECTIONS {
         LONG(0) LONG(0)
         SHORT(0) SHORT(0)
         LONG(0xc0000040)    /* Characteristics */
+
+        ASSERT((. - optional_header_end) == 80)
     }
     . = ALIGN(0x1000);
     _header_end = .;
