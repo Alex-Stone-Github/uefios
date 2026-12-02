@@ -20,8 +20,8 @@ CFLAGS += -fno-stack-protector -fno-stack-check # Host required os stuff
 CFLAGS += -fPIE -fshort-wchar -mno-red-zone -mabi=ms # UEFI PE Expectations
 
 # EDK2 header files I am using
-CFLAGS += -I./external/edk2/MdePkg/Include
-CFLAGS += -I./external/edk2/MdePkg/Include/X64/
+CFLAGS += -I../external/edk2/MdePkg/Include
+CFLAGS += -I../external/edk2/MdePkg/Include/X64/
 
 .PHONY: clean dbg
 

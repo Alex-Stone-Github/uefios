@@ -18,6 +18,7 @@
                 OVMF
                 dosfstools
                 mtools
+                zig
             ];
             OVMFDIR = "${pkgs.OVMF.fd}/FV";
             shellHook = ''
