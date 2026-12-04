@@ -20,8 +20,11 @@
                 mtools
                 zig
                 zls
+                xorriso
             ];
+
             OVMFDIR = "${pkgs.OVMF.fd}/FV";
+
             shellHook = ''
             echo "Entering UEFI OS Shell"
             '';
