@@ -29,11 +29,10 @@ pub fn build(b: *std.Build) void {
 
     const run_cmd = b.addSystemCommand(&.{
         "qemu-system-x86_64",
-        "-serial", "stdio",
+        "-nographic",
         "-drive",
         b.fmt("if=pflash,format=raw,readonly=on,file={s}", .{ovmf_file}),
         "-drive", "format=raw,file=fat:rw:zig-out",
-        //"-nographic",
     });
     run_cmd.step.dependOn(&install_efi.step);
 
