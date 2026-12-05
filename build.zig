@@ -12,7 +12,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    //kernel_mod.addAssemblyFile(b.path("src/util.s"));
+    kernel_mod.addAssemblyFile(b.path("src/util.s"));
 
     const kernel = b.addExecutable(.{
         .name = "BOOTX64",
@@ -33,6 +33,7 @@ pub fn build(b: *std.Build) void {
         "-drive",
         b.fmt("if=pflash,format=raw,readonly=on,file={s}", .{ovmf_file}),
         "-drive", "format=raw,file=fat:rw:zig-out",
+        //"-nographic",
     });
     run_cmd.step.dependOn(&install_efi.step);
 
