@@ -1,7 +1,9 @@
 const std = @import("std");
 const uefi = std.os.uefi;
 
-pub fn dbg(src: []const u8) !void {
+const com = @import("com");
+
+pub fn bootPrint(src: []const u8) !void {
     var good_enough: [1024]u8 = undefined;
     var fixed = std.heap.FixedBufferAllocator.init(&good_enough);
     const alloc = fixed.allocator();
@@ -12,9 +14,6 @@ pub fn dbg(src: []const u8) !void {
     _ = try con_out.outputString(string);
 }
 
-
-extern fn _outb(port: u16, value: u8) callconv(.{ .x86_64_sysv = .{} }) void;
-extern fn _inb(port: u16) callconv(.{ .x86_64_sysv = .{} }) u8;
 
 pub fn allocateMemoryMapBuffer() ![]align(8) u8 {
     const boot_services = uefi.system_table.boot_services orelse
@@ -31,23 +30,9 @@ pub fn allocateMemoryMapBuffer() ![]align(8) u8 {
         buffer_size);
 }
 
-const MemoryRegion = struct {
-    const RegionKind = enum {
-        usable,
-        acpi_reclaimable,
-        reserved,
-    };
-
-    base: usize,
-    length: usize,
-    kind: RegionKind,
-};
-const BootInfo = struct {
-    regions: []MemoryRegion,
-};
 
 pub fn parseMemoryMap(mmap: *const uefi.tables.MemoryMapSlice,
-    alloc_buffer: []MemoryRegion) ![]MemoryRegion {
+    alloc_buffer: []com.MemoryRegion) ![]com.MemoryRegion {
 
     var current_region_len: usize = 0;
 
@@ -56,17 +41,17 @@ pub fn parseMemoryMap(mmap: *const uefi.tables.MemoryMapSlice,
         const size_bytes = desc.number_of_pages * 4096;
         const phys_start = desc.physical_start;
         const kind = switch (desc.type) {
-            .acpi_reclaim_memory => MemoryRegion.RegionKind.acpi_reclaimable,
+            .acpi_reclaim_memory => com.MemoryRegion.RegionKind.acpi_reclaimable,
             .conventional_memory,
             .boot_services_code,
-            .boot_services_data, => MemoryRegion.RegionKind.usable,
+            .boot_services_data, => com.MemoryRegion.RegionKind.usable,
             .loader_code,
             .loader_data,
             .acpi_memory_nvs,
             .runtime_services_code,
             .runtime_services_data,
-            .reserved_memory_type => MemoryRegion.RegionKind.reserved,
-            else => MemoryRegion.RegionKind.reserved,
+            .reserved_memory_type => com.MemoryRegion.RegionKind.reserved,
+            else => com.MemoryRegion.RegionKind.reserved,
         };
         var region = &alloc_buffer[current_region_len];
         region.base = phys_start;
@@ -77,24 +62,74 @@ pub fn parseMemoryMap(mmap: *const uefi.tables.MemoryMapSlice,
     return alloc_buffer[0..current_region_len];
 }
 
-fn dumb_puts(string: []const u8) void {
-    const com1 = 0x3F8;
-    for (string) |char| {
-        if (char == '\n') _outb(com1, '\r');
-        _outb(com1, char);
-    }
+fn loadFile(path: []const u8) ![]u8 {
+    // Get uefi resources we will need
+    const boot_services = uefi.system_table.boot_services orelse
+        return error.NoBootServices;
+    const loaded_image = (try boot_services.handleProtocol(
+            uefi.protocol.LoadedImage,
+            uefi.handle
+    )) orelse return error.NoLoadedImageProtocol;
+    const sfs = (try boot_services.handleProtocol(
+            uefi.protocol.SimpleFileSystem,
+            loaded_image.device_handle.?,
+    )) orelse return error.NoSimpleFSProtocol;
+
+    // Query the fs root
+    const root_dir = try sfs.openVolume();
+    defer _ = root_dir.close() catch {};
+
+    // Get the file
+    var pathbuf: [1024]u8 = undefined;
+    var fixed = std.heap.FixedBufferAllocator.init(&pathbuf);
+    const alloc = fixed.allocator();
+    const sfs_path = try std.unicode.utf8ToUtf16LeAllocZ(alloc, path);
+    const file = try root_dir.open(sfs_path, .read, .{});
+    defer _ = file.close() catch {};
+
+    // Get the filesize
+    var info_buf: [256]u8 align(@alignOf(uefi.protocol.File.Info.File)) = undefined;
+    const file_info = try file.getInfo(.file, &info_buf);
+    const file_size: usize = @intCast(file_info.file_size);
+
+    // Allocate the memory for the read
+    const file_memory = try boot_services.allocatePool(.loader_data, file_size);
+    _ = try file.read(file_memory);
+
+    return file_memory;
 }
+
 
 pub fn bootup() !void {
     for (0..3) |_| {
-        try dbg("Hi there 3 times dbg!\r\n");
+        try bootPrint("BOOT: Hi there 3 times dbg!\r\n");
     }
     const boot_services = uefi.system_table.boot_services orelse
         return error.NoBootServices;
 
-    // Get and parse the memory map
-    var region_buffer: [256]MemoryRegion = undefined;
-    var regions: []MemoryRegion = undefined;
+    // Load the kernel into memory
+    try bootPrint("I am about to load the kernel from disk!\r\n");
+    const kernel_mem = try loadFile("\\kernel.elf");
+    var info_buffer: [512]u8 = undefined;
+    const out_string = try std.fmt.bufPrint(&info_buffer, 
+        "BOOT: kernel @ {*} size is {}\r\n", .{
+        kernel_mem.ptr, kernel_mem.len,
+    });
+    try bootPrint(out_string);
+
+    const magic_print = try std.fmt.bufPrint(&info_buffer,
+        "MAGIC: #{c}{c}{c}{c}#\r\n", .{
+            kernel_mem[0],
+            kernel_mem[1],
+            kernel_mem[2],
+            kernel_mem[3],
+    });
+    try bootPrint(magic_print);
+
+    // Leave boot services
+    try bootPrint("BOOT: I am about to leave boot services!\r\n");
+    var region_buffer: [256]com.MemoryRegion = undefined;
+    var regions: []com.MemoryRegion = undefined;
     const memmap_buffer = try allocateMemoryMapBuffer();
     while (true) { // Loop until we successfully leave
         const mmap = try boot_services.getMemoryMap(memmap_buffer);
@@ -106,13 +141,18 @@ pub fn bootup() !void {
         regions = try parseMemoryMap(&mmap, &region_buffer);
         break;
     }
-    dumb_puts("Hi there, I successfully left boot services\n");
+    com.dumb_puts("BOOT: I successfully left boot services\r\n");
+    com.dumb_puts("BOOT: Attempting to start kernel\r\n");
 
-    var info_buffer: [256]u8 = undefined;
-    const log = try std.fmt.bufPrint(&info_buffer, 
-        "Found {} memory regions\n", .{regions.len});
-    dumb_puts(log);
 
+    // Call the kernel
+    //const bootinfo = com.BootInfo {
+    //    .regions = regions,
+    //};
+    //try kern.kmain(&bootinfo);
+    
+    com.dumb_puts("BOOT: Kernel finished\r\n");
+    com.dumb_puts("BOOT: I am now spinning out\r\n");
     while (true) {}
 }
 

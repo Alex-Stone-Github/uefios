@@ -1,0 +1,27 @@
+const std = @import("std");
+
+// Depends on util.s
+extern fn _outb(port: u16, value: u8) callconv(.{ .x86_64_sysv = .{} }) void;
+extern fn _inb(port: u16) callconv(.{ .x86_64_sysv = .{} }) u8;
+
+pub fn dumb_puts(string: []const u8) void {
+    const com1 = 0x3F8;
+    for (string) |char| {
+        _outb(com1, char);
+    }
+}
+pub const MemoryRegion = struct {
+    pub const RegionKind = enum {
+        usable,
+        acpi_reclaimable,
+        reserved,
+    };
+
+    base: usize,
+    length: usize,
+    kind: RegionKind,
+};
+pub const BootInfo = struct {
+    // Not used but if I dynalloced the kernel, I should pass its physical adr and len
+    regions: []MemoryRegion,
+};
