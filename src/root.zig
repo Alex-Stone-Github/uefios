@@ -1,7 +1,9 @@
 const std = @import("std");
 const uefi = std.os.uefi;
 
+
 const com = @import("com");
+const parseElf = @import("parseElf.zig");
 
 pub fn bootPrint(src: []const u8) !void {
     var good_enough: [1024]u8 = undefined;
@@ -150,6 +152,17 @@ pub fn bootup() !void {
     //    .regions = regions,
     //};
     //try kern.kmain(&bootinfo);
+    const phdrs = try parseElf.doElf(kernel_mem);
+    var info_hdrs: [256]u8 = undefined;
+    const toprint = try std.fmt.bufPrint(&info_hdrs, 
+        "Phdr count: {}\r\n", .{phdrs.len});
+    com.dumb_puts(toprint);
+    for (phdrs) |phdr| {
+        const phdr_toprint = try std.fmt.bufPrint(&info_hdrs, 
+            "PHDR: Off: {} Size: f{},m{} VMA: {}\r\n", 
+            .{phdr.offset, phdr.filesz, phdr.memsz, phdr.vaddr});
+        com.dumb_puts(phdr_toprint);
+    }
     
     com.dumb_puts("BOOT: Kernel finished\r\n");
     com.dumb_puts("BOOT: I am now spinning out\r\n");

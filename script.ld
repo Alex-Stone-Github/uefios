@@ -12,20 +12,20 @@ SECTIONS {
     . = 0xffffffff80000000;
 
     __kernel_start = .;
-    .text : ALIGN(4K) {
+    .text ALIGN(4K) : {
         KEEP(*(.multiboot))
         *(.text .text.*)
     } :text
 
-    .rodata : ALIGN(4K) {
+    .rodata ALIGN(4K) : {
         *(.rodata .rodata.*)
     } :rodata
 
-    .data : ALIGN(4K) {
+    .data ALIGN(4K) : {
         *(.data *.data.*)
     } :data
 
-    .bss : ALIGN(4K) {
+    .bss ALIGN(4K) : {
         __bss_start = .;
         *(COMMON)
         *(.bss .bss.*)
