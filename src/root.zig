@@ -1,7 +1,9 @@
 const std = @import("std");
 const uefi = std.os.uefi;
 
+
 const com = @import("com");
+const parseElf = @import("parseElf.zig");
 
 pub fn bootPrint(src: []const u8) !void {
     var good_enough: [1024]u8 = undefined;
@@ -100,6 +102,7 @@ fn loadFile(path: []const u8) ![]u8 {
 }
 
 
+
 pub fn bootup() !void {
     for (0..3) |_| {
         try bootPrint("BOOT: Hi there 3 times dbg!\r\n");
@@ -108,7 +111,7 @@ pub fn bootup() !void {
         return error.NoBootServices;
 
     // Load the kernel into memory
-    try bootPrint("I am about to load the kernel from disk!\r\n");
+    try bootPrint("BOOT: I am about to load the kernel from disk!\r\n");
     const kernel_mem = try loadFile("\\kernel.elf");
     var info_buffer: [512]u8 = undefined;
     const out_string = try std.fmt.bufPrint(&info_buffer, 
@@ -118,13 +121,44 @@ pub fn bootup() !void {
     try bootPrint(out_string);
 
     const magic_print = try std.fmt.bufPrint(&info_buffer,
-        "MAGIC: #{c}{c}{c}{c}#\r\n", .{
+        "BOOT: magic = #{c}{c}{c}{c}#\r\n", .{
             kernel_mem[0],
             kernel_mem[1],
             kernel_mem[2],
             kernel_mem[3],
     });
     try bootPrint(magic_print);
+
+    var enough: [4096]u8 = undefined;
+    var fixed = std.heap.FixedBufferAllocator.init(&enough);
+    const alloc = fixed.allocator();
+    const elf_info = try parseElf.parseElf(alloc, kernel_mem);
+    const string = try elf_info.print(fixed.allocator());
+    try bootPrint(string.items);
+
+    for (elf_info.copy_cmds) |*copy_cmd| {
+        const page_size = 4096;
+        const page_count = copy_cmd.dst.len / page_size + 
+            @intFromBool(copy_cmd.dst.len % page_size != 0);
+
+        var text_buffer: [1024]u8 = undefined;
+        const inf = try std.fmt.bufPrint(&text_buffer, 
+            "BOOT: PageCnt: {}, adr: {*}\r\n", .{
+            page_count, copy_cmd.dst.ptr
+        });
+        try bootPrint(inf);
+
+        const status = boot_services._allocatePages(.address, .loader_data, 
+            page_count, @ptrCast(@constCast(&copy_cmd.dst.ptr)));
+
+        const stat = try std.fmt.bufPrint(&text_buffer, 
+            "BOOT: Allocate Status: {} Adr: {*} DSTLEN: {} > SRCLEN {}\r\n", .{
+            status, copy_cmd.dst.ptr, copy_cmd.dst.len, copy_cmd.src.len
+        });
+        try bootPrint(stat);
+
+        copy_cmd.memcpy();
+    }
 
     // Leave boot services
     try bootPrint("BOOT: I am about to leave boot services!\r\n");
@@ -146,13 +180,15 @@ pub fn bootup() !void {
 
 
     // Call the kernel
-    //const bootinfo = com.BootInfo {
-    //    .regions = regions,
-    //};
-    //try kern.kmain(&bootinfo);
+    const boot_info = com.BootInfo {
+        .regions = regions,
+    };
+    const kernel_entry: *const fn(*const com.BootInfo) 
+        callconv(.{ .x86_64_sysv = .{} }) void
+        = @ptrFromInt(elf_info.entry_point);
+    kernel_entry(&boot_info);
     
-    com.dumb_puts("BOOT: Kernel finished\r\n");
-    com.dumb_puts("BOOT: I am now spinning out\r\n");
+    com.dumb_puts("BOOT: Kernel Finished. I am now spinning out\r\n");
     while (true) {}
 }
 

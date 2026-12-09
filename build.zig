@@ -40,11 +40,13 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/kernel.zig"),
             .target = kernel_target,
             .optimize = optimize,
+            .code_model = .kernel,
             .imports = &.{
                 common_import
             },
         }),
     });
+    kernel.setLinkerScript(b.path("script.ld"));
 
 
     // Actually intall thi sstuff to my 'esp' dir

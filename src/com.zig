@@ -24,4 +24,5 @@ pub const MemoryRegion = struct {
 pub const BootInfo = struct {
     // Not used but if I dynalloced the kernel, I should pass its physical adr and len
     regions: []MemoryRegion,
+    // Should really pass where the bootloader loaded the kernel at
 };
