@@ -1,4 +1,4 @@
-ENTRY(_start)
+ENTRY(kmain)
 
 /* ELF header elements */
 PHDRS {
@@ -9,7 +9,7 @@ PHDRS {
 
 SECTIONS {
     /* Somewhere limine expects */
-    . = 0xffffffff80000000;
+    . = 1M;
 
     __kernel_start = .;
     .text ALIGN(4K) : {

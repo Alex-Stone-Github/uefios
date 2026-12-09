@@ -12,8 +12,12 @@ fn dbgPrintln(comptime fmt: []const u8, args: anytype) void {
     com.dumb_puts("\n");
 }
 
-pub fn _start() void {
+export fn _start(bootinfo: *const com.BootInfo) void {
     dbgPrintln("You actually called the kernel", .{});
+
+    kmain(bootinfo) catch |err| {
+        dbgPrintln("Kernel Error: {}", .{err});
+    };
 }
 
 pub fn kmain(bootinfo: *const com.BootInfo) !void {
