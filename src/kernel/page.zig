@@ -166,8 +166,12 @@ pub fn mapPage(palloc: PageAlloc,
     entry.frame_no = physical_frame_no;
     entry.present = true;
     entry.writeable = true;
+    entry.user_accessible = true;
     entry.no_execute = false; // already set
 }
 
 pub extern fn loadPML4(pml4: *const align(4096) PageTable) 
     callconv(.c) void;
+
+
+
