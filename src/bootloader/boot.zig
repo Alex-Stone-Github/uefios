@@ -3,7 +3,6 @@ const uefi = std.os.uefi;
 
 
 const com = @import("com");
-const parseElf = @import("parseElf.zig");
 
 pub fn bootPrint(src: []const u8) !void {
     var good_enough: [1024]u8 = undefined;
@@ -132,7 +131,7 @@ pub fn bootup() !void {
     var enough: [4096]u8 = undefined;
     var fixed = std.heap.FixedBufferAllocator.init(&enough);
     const alloc = fixed.allocator();
-    const elf_info = try parseElf.parseElf(alloc, kernel_mem);
+    const elf_info = try com.elf.parseElf(alloc, kernel_mem);
     const string = try elf_info.print(fixed.allocator());
     try bootPrint(string.items);
 

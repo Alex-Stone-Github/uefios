@@ -12,41 +12,36 @@ pub fn build(b: *std.Build) void {
     });
 
     const common_mod = b.createModule(.{
-        .root_source_file = b.path("src/com.zig"),
+        .root_source_file = b.path("src/common/com.zig"),
     });
-    common_mod.addAssemblyFile(b.path("src/util.s"));
-    const common_import = std.Build.Module.Import { 
-        .name = "com", 
-        .module = common_mod, 
-    };
+    common_mod.addAssemblyFile(b.path("src/common/util.s"));
 
+    const bootloader_mod = b.createModule(.{
+        .root_source_file = b.path("src/bootloader/boot.zig"),
+        .target = bootloader_target,
+        .optimize = optimize,
+    });
+    bootloader_mod.addImport("com", common_mod);
     const bootloader = b.addExecutable(.{
         .name = "BOOTX64",
         .use_llvm = true,
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/root.zig"),
-            .target = bootloader_target,
-            .optimize = optimize,
-            .imports = &.{
-                common_import,
-            },
-        }),
+        .root_module = bootloader_mod,
     });
 
+    const kernel_mod = b.createModule(.{
+        .root_source_file = b.path("src/kernel/bootstrap.zig"),
+        .target = kernel_target,
+        .optimize = optimize,
+        .code_model = .kernel,
+    });
+    kernel_mod.addAssemblyFile(b.path("src/kernel/io.s"));
+    kernel_mod.addImport("com", common_mod);
     const kernel = b.addExecutable(.{
         .name = "kernel.elf",
         .use_llvm = true,
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/kernel.zig"),
-            .target = kernel_target,
-            .optimize = optimize,
-            .code_model = .kernel,
-            .imports = &.{
-                common_import
-            },
-        }),
+        .root_module = kernel_mod,
     });
-    kernel.setLinkerScript(b.path("script.ld"));
+    kernel.setLinkerScript(b.path("src/kernel/script.ld"));
 
 
     // Actually intall thi sstuff to my 'esp' dir
@@ -65,6 +60,8 @@ pub fn build(b: *std.Build) void {
 
     const run_cmd = b.addSystemCommand(&.{
         "qemu-system-x86_64",
+        //"-d", "int,cpu_reset",
+        //"-no-reboot",
         "-nographic",
         "-drive",
         b.fmt("if=pflash,format=raw,readonly=on,file={s}", .{ovmf_file}),

@@ -1,5 +1,7 @@
 const std = @import("std");
 
+pub const elf = @import("parseElf.zig");
+
 // Depends on util.s
 extern fn _outb(port: u16, value: u8) callconv(.{ .x86_64_sysv = .{} }) void;
 extern fn _inb(port: u16) callconv(.{ .x86_64_sysv = .{} }) u8;
@@ -22,7 +24,13 @@ pub const MemoryRegion = struct {
     kind: RegionKind,
 };
 pub const BootInfo = struct {
-    // Not used but if I dynalloced the kernel, I should pass its physical adr and len
     regions: []MemoryRegion,
-    // Should really pass where the bootloader loaded the kernel at
+    
+    const Self = @This();
+    pub fn clone(self: *const Self, alloc: std.mem.Allocator) !Self {
+        const regions = try alloc.dupe(MemoryRegion, self.regions);
+        return Self {
+            .regions = regions,
+        };
+    }
 };

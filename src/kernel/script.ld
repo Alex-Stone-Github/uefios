@@ -1,4 +1,4 @@
-ENTRY(kmain)
+ENTRY(_start)
 
 /* ELF header elements */
 PHDRS {
@@ -30,8 +30,12 @@ SECTIONS {
         *(COMMON)
         *(.bss .bss.*)
         __bss_end = .;
+
         . = ALIGN(16);
+        __stack_start = .;
         *(.stack)
+        . += 1M;
+        __stack_end = .;
     } :data
 
     . = ALIGN(4K);
